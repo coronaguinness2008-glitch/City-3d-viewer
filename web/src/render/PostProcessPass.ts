@@ -126,3 +126,5 @@ export class PostProcessPass {
     this.display.draw(renderer, null)
   }
 }
+
+export { kawase, output as postOutput }

@@ -6,3 +6,6 @@ web/public/wasm/
 .DS_Store
 test-results/
 playwright-report/
+
+/video/output/
+/video/tmp/

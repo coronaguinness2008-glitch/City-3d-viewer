@@ -1,0 +1,136 @@
+name: Render breakdown video
+
+on:
+  workflow_dispatch:
+    inputs:
+      aspect:
+        description: Frame orientation
+        type: choice
+        required: true
+        default: '16:9'
+        options: ['16:9', '9:16']
+      fps:
+        description: Frames per second
+        type: choice
+        required: true
+        default: '30'
+        options: ['30', '60']
+      quality:
+        description: Resolution
+        type: choice
+        required: true
+        default: '1080p'
+        options: ['1080p', '720p']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: metropolis-video-latest
+  cancel-in-progress: false
+
+env:
+  ASPECT: ${{ inputs.aspect }}
+  FPS: ${{ inputs.fps }}
+  QUALITY: ${{ inputs.quality }}
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: latest
+      - run: bash cpp/build.sh
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: video/package-lock.json
+      - name: Check film timeline and types
+        working-directory: video
+        run: npm ci && npm run check && npm test
+      - uses: actions/upload-artifact@v4
+        with:
+          name: film-wasm
+          path: web/public/wasm/
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
+
+  render:
+    needs: prepare
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    # Four seconds per job keeps software rendering within the hosted
+    # runner time limit even at 60 fps. Each process uses global frame IDs.
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: film-wasm
+          path: web/public/wasm
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: video/package-lock.json
+      - name: Set up Chromium, FFmpeg and fonts
+        working-directory: video
+        run: |
+          npm ci
+          npx playwright install --with-deps --only-shell chromium
+          sudo apt-get install -y ffmpeg fonts-liberation fonts-noto-cjk
+      - name: Render and verify segment
+        env:
+          PART: ${{ matrix.part }}
+        run: >-
+          node video/scripts/render_mp4.mjs --part "$PART/15"
+          --aspect "$ASPECT" --fps "$FPS" --quality "$QUALITY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: film-segment-${{ matrix.part }}
+          path: video/output/part-*.mp4
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
+
+  publish:
+    needs: render
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: film-segment-*
+          merge-multiple: true
+          path: video/output
+      - name: Join in frame order and check the finished movie
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          npm ci --prefix video
+          node video/scripts/render_mp4.mjs --join 15 --aspect "$ASPECT" --fps "$FPS" --quality "$QUALITY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: metropolis_breakdown.mp4
+          path: video/output/metropolis_breakdown.mp4
+          compression-level: 0
+          if-no-files-found: error
+          overwrite: true
+      - name: Publish the MP4 for direct download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash video/scripts/release.sh

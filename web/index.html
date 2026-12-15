@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#14191f" />
+    <meta name="description" content="光と時間を操り、雨上がりの立体都市を歩く。" />
+    <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <title>AKARI — 都市散歩</title>
+  </head>
+  <body>
+    <canvas id="city" aria-label="3D 都市。ドラッグで視点を回転、WASD または左下のスティックで移動"></canvas>
+    <div id="hud" hidden></div>
+    <div id="loading" role="status">
+      <img width="72" height="72" src="./icon.svg" alt="" /><b>AKARI</b><span>都市を生成しています</span>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

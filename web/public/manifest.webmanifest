@@ -1,0 +1,14 @@
+{
+  "name": "AKARI — 都市散歩",
+  "short_name": "AKARI",
+  "description": "光と時間を操り、雨上がりの立体都市を歩く。",
+  "lang": "ja",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#14191f",
+  "theme_color": "#14191f",
+  "icons": [
+    { "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
